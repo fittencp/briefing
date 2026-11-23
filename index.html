@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>아침 보고</title>
+<style>
+  :root { --bg:#f6f7f9; --fg:#1f2328; --muted:#6b7280; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#16181c; --fg:#e6e6e6; --muted:#9aa0a6; } }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.6 -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; }
+  .msg { padding:32px 16px; text-align:center; color:var(--muted); }
+</style>
+</head>
+<body>
+<div class="msg" id="msg">아침 보고 불러오는 중…</div>
+<script>
+/*
+ * Fitten 아침 보고 보기 페이지 (2026-11-23, 볼트 automation/briefing-sheet/viewer/index.html 이 정본)
+ * 이 페이지에는 보고 내용도 열쇠도 없다. 링크 끝 #date=YYYY-MM-DD&k=열쇠 를 읽어
+ * 구글 시트 웹앱(Apps Script)의 데이터 창구에서 '로그인 정보 없이' 보고·체크를 가져온다.
+ * (#뒤 값은 이 사이트 서버로 전송되지 않는다.) 크롬에 구글 계정이 여러 개 있어도 열린다.
+ */
+var EXEC = 'https://script.google.com/macros/s/AKfycbynf3AOyBmHxDIWjM4MCxXfiXBWtIs8o57e9gVuqQ7C1gRBk9gVB6OWVtlNwgU8C431/exec';
+var q = new URLSearchParams((location.hash || '').replace(/^#/, '') || location.search.replace(/^\?/, ''));
+var DATE = q.get('date') || '', K = q.get('k') || '';
+var msg = document.getElementById('msg');
+
+function api(params) {
+  var u = EXEC + '?' + new URLSearchParams(params).toString();
+  return fetch(u, { credentials: 'omit', redirect: 'follow' }).then(function (r) { return r.json(); });
+}
+
+// 보고 화면의 체크·메모 코드는 google.script.run 을 쓴다 → 같은 모양으로 데이터 창구를 부르는 대리인을 넣는다
+var shim = (
+  'window.BRIEFING_KEY=' + JSON.stringify(K) + ';' +
+  'window.google={script:{run:(function(){' +
+  '  var EXEC=' + JSON.stringify(EXEC) + ';' +
+  '  function mk(ok,ng){return {' +
+  '    withSuccessHandler:function(f){return mk(f,ng)},' +
+  '    withFailureHandler:function(f){return mk(ok,f)},' +
+  '    saveCheck:function(o){fetch(EXEC,{method:"POST",credentials:"omit",headers:{"Content-Type":"text/plain;charset=utf-8"},' +
+  '      body:JSON.stringify({api:"save",k:window.BRIEFING_KEY,o:o})}).then(function(r){return r.json()})' +
+  '      .then(function(j){j&&j.ok?(ok&&ok(true)):(ng&&ng(j))}).catch(function(e){ng&&ng(e)})},' +
+  '    getChecks:function(date,k){fetch(EXEC+"?api=checks&date="+encodeURIComponent(date)+"&k="+encodeURIComponent(k),{credentials:"omit"})' +
+  '      .then(function(r){return r.json()}).then(function(j){j&&j.checks?(ok&&ok(j.checks)):(ng&&ng(j))}).catch(function(e){ng&&ng(e)})}' +
+  '  }}' +
+  '  return mk(null,null);' +
+  '})()}};'
+);
+
+if (!K) {
+  msg.textContent = '링크가 올바르지 않습니다. 아침 보고로 받은 링크로 열어 주세요.';
+} else {
+  api({ api: 'report', date: DATE, k: K }).then(function (j) {
+    if (!j || j.error) { msg.textContent = '링크가 올바르지 않습니다. 아침 보고로 받은 링크로 열어 주세요.'; return; }
+    if (!j.html) { msg.textContent = '보고 없음: ' + (j.date || DATE || '-'); return; }
+    var html = j.html.replace('<head>', '<head><meta name="referrer" content="no-referrer"><script>' + shim + '<\/script>');
+    document.open(); document.write(html); document.close();
+    try { history.replaceState(null, '', location.pathname + '#date=' + encodeURIComponent(j.date) + '&k=' + encodeURIComponent(K)); } catch (e) {}
+  }).catch(function () {
+    msg.textContent = '불러오기 실패 — 잠시 뒤 새로고침해 주세요.';
+  });
+}
+</script>
+</body>
+</html>
