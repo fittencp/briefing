@@ -18,7 +18,7 @@
 <script>
 /*
  * Fitten 아침 보고 보기 페이지 (2026-11-23, 볼트 automation/briefing-sheet/viewer/index.html 이 정본)
- * 이 페이지에는 보고 내용도 열쇠도 없다. 링크 끝 #date=YYYY-MM-DD&k=열쇠 를 읽어
+ * 이 페이지에는 보고 내용도 열쇠도 없다. 링크 끝 #date=YYYY-MM-DD&k=열쇠 (날짜를 빼고 #k=열쇠 만 쓰면 항상 최신 보고) 를 읽어
  * 구글 시트 웹앱(Apps Script)의 데이터 창구에서 '로그인 정보 없이' 보고·체크를 가져온다.
  * (#뒤 값은 이 사이트 서버로 전송되지 않는다.) 크롬에 구글 계정이 여러 개 있어도 열린다.
  */
@@ -50,15 +50,37 @@ var shim = (
   '})()}};'
 );
 
+function show(j, keepAddress) {
+  var html = j.html.replace('<head>', '<head><meta name="referrer" content="no-referrer"><script>' + shim + '<\/script>');
+  document.open(); document.write(html); document.close();
+  if (keepAddress) return;                                   // 고정 주소로 열었으면 주소에 날짜를 박지 않는다(내일도 같은 주소로 최신 보고가 열리게)
+  try { history.replaceState(null, '', location.pathname + '#date=' + encodeURIComponent(j.date) + '&k=' + encodeURIComponent(K)); } catch (e) {}
+}
+function kstDay(back) {                                      // 한국 날짜 YYYY-MM-DD (back 일 전)
+  return new Date(Date.now() + 9 * 3600e3 - back * 86400e3).toISOString().slice(0, 10);
+}
+// 고정 주소(#k=열쇠, 날짜 없음 — 2026-11-26): 오늘 보고를 열고, 아직 없으면(아침 보고 전·주말) 하루씩 거슬러 가장 최근 날짜 보고를 연다.
+// 날짜를 하나씩 정확히 물으므로 '저녁 반영' 화면이나 시험 보고는 잡히지 않는다.
+function latest(back) {
+  if (back > 7) { msg.textContent = '최근 7일 안에 보고가 없습니다.'; return; }
+  api({ api: 'report', date: kstDay(back), k: K }).then(function (j) {
+    if (!j || j.error) { msg.textContent = '링크가 올바르지 않습니다. 아침 보고로 받은 링크로 열어 주세요.'; return; }
+    if (!j.html) { latest(back + 1); return; }
+    show(j, true);
+  }).catch(function () {
+    msg.textContent = '불러오기 실패 — 잠시 뒤 새로고침해 주세요.';
+  });
+}
+
 if (!K) {
   msg.textContent = '링크가 올바르지 않습니다. 아침 보고로 받은 링크로 열어 주세요.';
+} else if (!DATE) {
+  latest(0);
 } else {
   api({ api: 'report', date: DATE, k: K }).then(function (j) {
     if (!j || j.error) { msg.textContent = '링크가 올바르지 않습니다. 아침 보고로 받은 링크로 열어 주세요.'; return; }
     if (!j.html) { msg.textContent = '보고 없음: ' + (j.date || DATE || '-'); return; }
-    var html = j.html.replace('<head>', '<head><meta name="referrer" content="no-referrer"><script>' + shim + '<\/script>');
-    document.open(); document.write(html); document.close();
-    try { history.replaceState(null, '', location.pathname + '#date=' + encodeURIComponent(j.date) + '&k=' + encodeURIComponent(K)); } catch (e) {}
+    show(j, false);
   }).catch(function () {
     msg.textContent = '불러오기 실패 — 잠시 뒤 새로고침해 주세요.';
   });
