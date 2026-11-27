@@ -11,6 +11,35 @@
   @media (prefers-color-scheme: dark) { :root { --bg:#16181c; --fg:#e6e6e6; --muted:#9aa0a6; } }
   body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.6 -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; }
   .msg { padding:32px 16px; text-align:center; color:var(--muted); }
+  /* 지난 일 상세(#t=번호) — 그 일 하나의 기록만 그린다 */
+  .tk { --card:#fff; --line:#e5e7eb; --soft:#f7f8fa; --faint:#9aa0aa; --ask-bg:#fff7ed; --ask:#b45309; --ok:#10a37f; --plaud:#3563e9; --even:#10a37f; --common:#7a5af8;
+        max-width:860px; margin:0 auto; padding:22px 18px 80px; font-size:15px; line-height:1.6; word-break:keep-all; overflow-wrap:anywhere; }
+  @media (prefers-color-scheme: dark) { .tk { --card:#181b21; --line:#2a2e36; --soft:#1e2229; --faint:#737a86; --ask-bg:#33240f; --ask:#f0b45a; --ok:#3fd0a4; --plaud:#7b9cff; --even:#3fd0a4; --common:#a993ff; } }
+  .tk .crumb { font-size:12.5px; font-weight:700; color:var(--muted); display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .tk .crumb b { color:var(--c); letter-spacing:.03em; }
+  .tk h1 { font-size:22px; letter-spacing:-.02em; margin:6px 0 4px; line-height:1.35; }
+  .tk .ref { font:12px ui-monospace,Menlo,monospace; color:var(--faint); }
+  .tk .meta { color:var(--muted); font-size:13px; display:flex; gap:4px 14px; flex-wrap:wrap; }
+  .tk .meta b { font-weight:700; color:var(--fg); }
+  .tk .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 18px; margin-top:16px; }
+  .tk .card h2 { font-size:15px; margin:0 0 8px; display:flex; gap:8px; align-items:baseline; }
+  .tk .card h2 span { font-size:12.5px; font-weight:700; color:var(--faint); }
+  .tk .card.memo { background:var(--ask-bg); border-color:transparent; }
+  .tk .card.memo h2 { color:var(--ask); }
+  .tk ul, .tk ol { list-style:none; margin:0; padding:0; }
+  .tk li { display:grid; grid-template-columns:46px minmax(0,1fr); gap:10px; padding:8px 0; border-top:1px solid var(--line); }
+  .tk li:first-child { border-top:0; }
+  .tk .card.memo li { border-top-color:rgba(180,83,9,.18); }
+  .tk .d { color:var(--muted); font-size:13px; font-variant-numeric:tabular-nums; }
+  .tk .s { display:block; color:var(--faint); font-size:12.5px; margin-top:2px; }
+  .tk li.m .b { font-weight:600; }
+  .tk li.m .d { color:var(--ask); font-weight:700; }
+  .tk .ck { color:var(--faint); }
+  .tk .ck.on { color:var(--ok); font-weight:800; }
+  .tk li.off .b { color:var(--muted); }
+  .tk p { margin:0; white-space:pre-wrap; }
+  .tk a { color:inherit; }
+  .tk .foot { margin-top:22px; color:var(--faint); font-size:12.5px; text-align:center; }
 </style>
 </head>
 <body>
@@ -19,12 +48,13 @@
 /*
  * Fitten 아침 보고 보기 페이지 (2026-11-23, 볼트 automation/briefing-sheet/viewer/index.html 이 정본)
  * 이 페이지에는 보고 내용도 열쇠도 없다. 링크 끝 #date=YYYY-MM-DD&k=열쇠 (날짜를 빼고 #k=열쇠 만 쓰면 항상 최신 보고) 를 읽어
+ * (#t=티켓번호&k=열쇠 면 '지난 일' 한 건의 기록 — 보고의 지난 일 목록에서 새 창으로 열린다, 2026-11-27)
  * 구글 시트 웹앱(Apps Script)의 데이터 창구에서 '로그인 정보 없이' 보고·체크를 가져온다.
  * (#뒤 값은 이 사이트 서버로 전송되지 않는다.) 크롬에 구글 계정이 여러 개 있어도 열린다.
  */
 var EXEC = 'https://script.google.com/macros/s/AKfycbynf3AOyBmHxDIWjM4MCxXfiXBWtIs8o57e9gVuqQ7C1gRBk9gVB6OWVtlNwgU8C431/exec';
 var q = new URLSearchParams((location.hash || '').replace(/^#/, '') || location.search.replace(/^\?/, ''));
-var DATE = q.get('date') || '', K = q.get('k') || '';
+var DATE = q.get('date') || '', K = q.get('k') || '', T = q.get('t') || '';
 var msg = document.getElementById('msg');
 
 function api(params) {
@@ -44,7 +74,9 @@ var shim = (
   '      body:JSON.stringify({api:"save",k:window.BRIEFING_KEY,o:o})}).then(function(r){return r.json()})' +
   '      .then(function(j){j&&j.ok?(ok&&ok(true)):(ng&&ng(j))}).catch(function(e){ng&&ng(e)})},' +
   '    getChecks:function(date,k){fetch(EXEC+"?api=checks&date="+encodeURIComponent(date)+"&k="+encodeURIComponent(k),{credentials:"omit"})' +
-  '      .then(function(r){return r.json()}).then(function(j){j&&j.checks?(ok&&ok(j.checks)):(ng&&ng(j))}).catch(function(e){ng&&ng(e)})}' +
+  '      .then(function(r){return r.json()}).then(function(j){j&&j.checks?(ok&&ok(j.checks)):(ng&&ng(j))}).catch(function(e){ng&&ng(e)})},' +
+  '    getDone:function(k){fetch(EXEC+"?api=done&k="+encodeURIComponent(k),{credentials:"omit"})' +          // 지난 일 제목 목록(보고의 '지난 일' 버튼을 누를 때만)
+  '      .then(function(r){return r.json()}).then(function(j){j&&j.items?(ok&&ok(j)):(ng&&ng(j))}).catch(function(e){ng&&ng(e)})}' +
   '  }}' +
   '  return mk(null,null);' +
   '})()}};'
@@ -72,8 +104,87 @@ function latest(back) {
   });
 }
 
+// ---- 지난 일 상세 (#t=번호&k=열쇠, 2026-11-27): 보고의 '지난 일' 목록에서 제목을 누르면 새 창으로 열린다. 그 일 하나의 기록만 받아 그린다 ----
+function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+var TEL = /(?:\+?82[-. ]?|0)1[016789][-. ]?\d{3,4}[-. ]?\d{4}|0\d{1,2}[-. ]\d{3,4}[-. ]\d{4}/g;
+function withTel(parent, text) {                              // 전화번호는 누르면 걸리게
+  var last = 0, m; TEL.lastIndex = 0;
+  while ((m = TEL.exec(text))) {
+    if (m.index > last) parent.appendChild(document.createTextNode(text.slice(last, m.index)));
+    var a = el('a', 'tel', m[0]); a.href = 'tel:' + m[0].replace(/[^\d+]/g, ''); parent.appendChild(a); last = m.index + m[0].length;
+  }
+  if (last < text.length) parent.appendChild(document.createTextNode(text.slice(last)));
+  return parent;
+}
+function card(root, title, n, cls) {
+  var c = el('section', 'card' + (cls ? ' ' + cls : '')), h = el('h2', '', title);
+  if (n != null) h.appendChild(el('span', '', String(n)));
+  c.appendChild(h); root.appendChild(c); return c;
+}
+function showTicket(j) {
+  var d = j.detail, VAR = { PLAUD: 'plaud', EVEN: 'even', '공통': 'common' };
+  document.title = d.id + ' ' + (d.t || '');
+  var root = el('div', 'tk'), cr = el('div', 'crumb'), b = el('b', '', d.b || '');
+  cr.style.setProperty('--c', 'var(--' + (VAR[d.b] || 'common') + ')');
+  cr.appendChild(el('span', '', '지난 일')); cr.appendChild(b); cr.appendChild(el('span', '', [d.mj, d.g].filter(function (x, i, a) { return x && a.indexOf(x) === i; }).join(' › ')));
+  root.appendChild(cr);
+  var h1 = el('h1'); h1.appendChild(el('span', 'ref', d.id + ' ')); h1.appendChild(document.createTextNode(d.t || '')); root.appendChild(h1);
+  var meta = el('div', 'meta');
+  function mt(label, v) { if (!v) return; var s = el('span'); s.appendChild(el('b', '', label + ' ')); s.appendChild(document.createTextNode(v)); meta.appendChild(s); }
+  mt('완료', (d.done || '') + (d.donenote ? ' (' + d.donenote + ')' : '')); mt('시작', d.start); mt('상대', d.who);
+  if (d.par && d.par[0]) {
+    var ps = el('span'); ps.appendChild(el('b', '', '상위 '));
+    if (d.par[2]) { var pa = el('a', '', d.par[0] + ' ' + (d.par[1] || '')); pa.href = '#t=' + encodeURIComponent(d.par[0]) + '&k=' + encodeURIComponent(K); ps.appendChild(pa); }
+    else ps.appendChild(document.createTextNode(d.par[0] + ' ' + (d.par[1] || '')));
+    meta.appendChild(ps);
+  }
+  root.appendChild(meta);
+  var memos = (d.h || []).filter(function (r) { return r[4]; });
+  if (memos.length) {
+    var mc = card(root, '명준님 메모', memos.length, 'memo'), ul = el('ul');
+    memos.forEach(function (r) { var li = el('li'); li.appendChild(el('span', 'd', r[1])); li.appendChild(withTel(el('span', 'b'), r[4])); ul.appendChild(li); });
+    mc.appendChild(ul);
+  }
+  if ((d.todo || []).length) {
+    var tc = card(root, '할 일 목록', d.todo.filter(function (x) { return x[0]; }).length + '/' + d.todo.length), tl = el('ul');
+    d.todo.forEach(function (x) { var li = el('li', x[0] ? '' : 'off'); li.appendChild(el('span', 'ck' + (x[0] ? ' on' : ''), x[0] ? '✓' : '–')); li.appendChild(withTel(el('span', 'b'), x[1])); tl.appendChild(li); });
+    tc.appendChild(tl);
+  }
+  if (d.now) { withTel(card(root, '마지막 상태').appendChild(el('p')), d.now); }
+  if ((d.sub || []).length) {
+    var sc = card(root, '하위 티켓', d.sub.length), sl = el('ul');
+    d.sub.forEach(function (x) {
+      var li = el('li'), bd = el('span', 'b'); li.appendChild(el('span', 'ck' + (x[3] ? ' on' : ''), x[3] ? '✓' : '–'));
+      if (x[3]) { var a = el('a', '', x[0] + ' ' + x[1]); a.href = '#t=' + encodeURIComponent(x[0]) + '&k=' + encodeURIComponent(K); bd.appendChild(a); }
+      else bd.appendChild(document.createTextNode(x[0] + ' ' + x[1]));
+      bd.appendChild(el('span', 's', x[2] || '')); li.appendChild(bd); sl.appendChild(li);
+    });
+    sc.appendChild(sl);
+  }
+  var hc = card(root, '기록', (d.h || []).length), ol = el('ol');
+  (d.h || []).forEach(function (r) {
+    var li = el('li', r[4] ? 'm' : ''), bd = el('span', 'b'); li.appendChild(el('span', 'd', r[1]));
+    withTel(bd, r[2]); bd.appendChild(el('span', 's', r[3] ? '출처 · ' + r[3] : '출처 없음')); li.appendChild(bd); ol.appendChild(li);
+  });
+  if (!(d.h || []).length) hc.appendChild(el('p', '', '이 일에 붙은 기록이 없습니다.'));
+  hc.appendChild(ol);
+  if (d.cut) hc.appendChild(el('p', 's', '기록이 길어 오래된 ' + d.cut + '줄은 줄였습니다. 전체는 티켓 파일에 있습니다.'));
+  root.appendChild(el('div', 'foot', '티켓 기준 ' + (j.at || '') + ' · 이 창은 닫아도 됩니다'));
+  document.body.innerHTML = ''; document.body.appendChild(root); window.scrollTo(0, 0);
+}
+
 if (!K) {
   msg.textContent = '링크가 올바르지 않습니다. 아침 보고로 받은 링크로 열어 주세요.';
+} else if (T) {
+  msg.textContent = '기록 불러오는 중…';
+  window.addEventListener('hashchange', function () { location.reload(); });      // 상위·하위 티켓 링크는 주소 끝만 바뀐다 → 다시 불러온다
+  api({ api: 'ticket', id: T, k: K }).then(function (j) {
+    if (!j || j.error) { msg.textContent = '링크가 올바르지 않습니다. 아침 보고로 받은 링크로 열어 주세요.'; return; }
+    if (!j.ticket) { msg.textContent = '지난 일에 없는 번호입니다: ' + T; return; }
+    showTicket(j.ticket);
+  }).catch(function () {
+    msg.textContent = '불러오기 실패 — 잠시 뒤 새로고침해 주세요.';
+  });
 } else if (!DATE) {
   latest(0);
 } else {
