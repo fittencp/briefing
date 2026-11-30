@@ -123,19 +123,19 @@ function card(root, title, n, cls) {
 }
 function showTicket(j) {
   var d = j.detail, VAR = { PLAUD: 'plaud', EVEN: 'even', '공통': 'common' };
-  document.title = d.id + ' ' + (d.t || '');
+  document.title = d.t || '지난 일';   // 티켓 번호는 화면에 쓰지 않는다(2026-11-30)
   var root = el('div', 'tk'), cr = el('div', 'crumb'), b = el('b', '', d.b || '');
   cr.style.setProperty('--c', 'var(--' + (VAR[d.b] || 'common') + ')');
   cr.appendChild(el('span', '', '지난 일')); cr.appendChild(b); cr.appendChild(el('span', '', [d.mj, d.g].filter(function (x, i, a) { return x && a.indexOf(x) === i; }).join(' › ')));
   root.appendChild(cr);
-  var h1 = el('h1'); h1.appendChild(el('span', 'ref', d.id + ' ')); h1.appendChild(document.createTextNode(d.t || '')); root.appendChild(h1);
+  var h1 = el('h1'); h1.appendChild(document.createTextNode(d.t || '')); root.appendChild(h1);
   var meta = el('div', 'meta');
   function mt(label, v) { if (!v) return; var s = el('span'); s.appendChild(el('b', '', label + ' ')); s.appendChild(document.createTextNode(v)); meta.appendChild(s); }
   mt('완료', (d.done || '') + (d.donenote ? ' (' + d.donenote + ')' : '')); mt('시작', d.start); mt('상대', d.who);
   if (d.par && d.par[0]) {
     var ps = el('span'); ps.appendChild(el('b', '', '상위 '));
-    if (d.par[2]) { var pa = el('a', '', d.par[0] + ' ' + (d.par[1] || '')); pa.href = '#t=' + encodeURIComponent(d.par[0]) + '&k=' + encodeURIComponent(K); ps.appendChild(pa); }
-    else ps.appendChild(document.createTextNode(d.par[0] + ' ' + (d.par[1] || '')));
+    if (d.par[2]) { var pa = el('a', '', d.par[1] || '상위 일'); pa.href = '#t=' + encodeURIComponent(d.par[0]) + '&k=' + encodeURIComponent(K); ps.appendChild(pa); }
+    else ps.appendChild(document.createTextNode(d.par[1] || '상위 일'));
     meta.appendChild(ps);
   }
   root.appendChild(meta);
@@ -155,8 +155,8 @@ function showTicket(j) {
     var sc = card(root, '하위 티켓', d.sub.length), sl = el('ul');
     d.sub.forEach(function (x) {
       var li = el('li'), bd = el('span', 'b'); li.appendChild(el('span', 'ck' + (x[3] ? ' on' : ''), x[3] ? '✓' : '–'));
-      if (x[3]) { var a = el('a', '', x[0] + ' ' + x[1]); a.href = '#t=' + encodeURIComponent(x[0]) + '&k=' + encodeURIComponent(K); bd.appendChild(a); }
-      else bd.appendChild(document.createTextNode(x[0] + ' ' + x[1]));
+      if (x[3]) { var a = el('a', '', x[1] || '하위 일'); a.href = '#t=' + encodeURIComponent(x[0]) + '&k=' + encodeURIComponent(K); bd.appendChild(a); }
+      else bd.appendChild(document.createTextNode(x[1] || '하위 일'));
       bd.appendChild(el('span', 's', x[2] || '')); li.appendChild(bd); sl.appendChild(li);
     });
     sc.appendChild(sl);
